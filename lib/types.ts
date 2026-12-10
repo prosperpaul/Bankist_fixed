@@ -18,11 +18,22 @@ export type TransactionCategory =
   | 'transfer'
   | 'other';
 
+/** How the money moved: shown as a small tag ("Cards", "Transfers", "Bills"). */
+export type TransactionChannel = 'card' | 'transfer' | 'bill';
+export type TransactionStatus = 'completed' | 'pending';
+
 export interface TransactionMeta {
   merchant: string;
   category: TransactionCategory;
+  /** Date and time of the transaction. */
   date: Date;
   icon: string;
+  /** Short description under the name, e.g. "Ride to Victoria Island". */
+  note?: string;
+  channel?: TransactionChannel;
+  status?: TransactionStatus;
+  /** Reference number shown on receipts, e.g. "BK-4820193311". */
+  reference?: string;
 }
 
 export type SubAccountType = 'checking' | 'savings' | 'investment' | 'credit';

@@ -58,41 +58,67 @@ initialAccounts.forEach(acc => {
   acc.interest = 0;
 });
 
-const merchantPool: Array<Omit<TransactionMeta, 'date'>> = [
-  { merchant: 'Starbucks Coffee', category: 'food', icon: 'local_cafe' },
-  { merchant: 'Amazon.de Premium', category: 'shopping', icon: 'shopping_bag' },
-  { merchant: 'Deutsche Bahn', category: 'transport', icon: 'train' },
-  { merchant: 'Netflix', category: 'entertainment', icon: 'movie' },
-  { merchant: 'SPAR Supermarket', category: 'food', icon: 'shopping_cart' },
-  { merchant: 'Uber', category: 'transport', icon: 'local_taxi' },
-  { merchant: 'Spotify', category: 'entertainment', icon: 'library_music' },
-  { merchant: 'Lidl', category: 'food', icon: 'shopping_cart' },
-  { merchant: 'Patagonia Online', category: 'shopping', icon: 'storefront' },
-  { merchant: 'E.ON Energy', category: 'bills', icon: 'bolt' },
+// Sample merchants (Nigerian, to match the Tidewater designs).
+const merchantPool: Array<Omit<TransactionMeta, 'date' | 'reference' | 'status'>> = [
+  { merchant: 'Shoprite', category: 'shopping', icon: 'shopping_bag', note: 'Groceries', channel: 'card' },
+  { merchant: 'Ikeja Electric', category: 'bills', icon: 'bolt', note: 'Prepaid meter', channel: 'bill' },
+  { merchant: 'Bolt', category: 'transport', icon: 'local_taxi', note: 'Ride to Victoria Island', channel: 'card' },
+  { merchant: 'MTN airtime', category: 'bills', icon: 'smartphone', note: 'VTU top-up', channel: 'bill' },
+  { merchant: 'Chicken Republic', category: 'food', icon: 'restaurant', note: 'Refuel meal', channel: 'card' },
+  { merchant: 'Netflix', category: 'entertainment', icon: 'movie', note: 'Monthly plan', channel: 'card' },
+  { merchant: 'Jumia', category: 'shopping', icon: 'storefront', note: 'Online order', channel: 'card' },
+  { merchant: 'Art Cafe Victoria Island', category: 'food', icon: 'local_cafe', note: 'Coffee and pastries', channel: 'card' },
+  { merchant: 'DSTV', category: 'bills', icon: 'tv', note: 'Compact bouquet', channel: 'bill' },
+  { merchant: 'Uber', category: 'transport', icon: 'local_taxi', note: 'Ride to Lekki Phase 1', channel: 'card' },
 ];
 
+const senders = ['Jessica Davis', 'Steven Williams', 'Sarah Smith', 'Tunde Bakare'];
+
+/** Same index always gives the same reference, so receipts stay stable. */
+function referenceFor(transaction: number, index: number) {
+  const n = Math.abs(Math.round(transaction * 7919) + index * 104729) % 10_000_000_000;
+  return `BK-${String(n).padStart(10, '0')}`;
+}
+
+/**
+ * Details for the transaction `index` days ago. The app stores only amounts,
+ * so names, notes and times are generated from the position: the same
+ * transaction always gets the same details.
+ */
 export function getTransactionMeta(transaction: number, index: number): TransactionMeta {
   const date = new Date();
   date.setDate(date.getDate() - index);
+  date.setHours(8 + ((index * 5) % 12), (index * 17 + 4) % 60, 0, 0);
+  const reference = referenceFor(transaction, index);
 
   if (transaction >= 1000) {
     return {
-      merchant: 'Salary Deposit • TechCorp',
+      merchant: 'Salary credit',
       category: 'income',
       date,
       icon: 'payments',
+      note: 'Bankist Payroll',
+      channel: 'transfer',
+      status: 'completed',
+      reference,
     };
   }
   if (transaction > 0) {
     return {
-      merchant: 'Incoming Transfer',
+      merchant: `Transfer from ${senders[index % senders.length]}`,
       category: 'transfer',
       date,
       icon: 'call_received',
+      note: 'Lunch split',
+      channel: 'transfer',
+      status: 'completed',
+      reference,
     };
   }
   const pick = merchantPool[index % merchantPool.length];
-  return { ...pick, date };
+  // Bills from the last two days are still going through.
+  const status = index <= 1 && pick.channel === 'bill' ? 'pending' : 'completed';
+  return { ...pick, date, status, reference };
 }
 
 export function deriveSubAccounts(account: Account): SubAccount[] {

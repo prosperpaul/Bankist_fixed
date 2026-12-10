@@ -103,7 +103,7 @@ function NavItem({
   return (
     <button
       type="button"
-      onClick={active ? undefined : onClick}
+      onClick={onClick}
       aria-current={active ? 'page' : undefined}
       className={`relative flex min-h-[52px] min-w-[56px] flex-col items-center justify-center rounded-xl pb-1 outline-none transition-colors duration-150 active:scale-95 focus-visible:ring-2 focus-visible:ring-teal ${
         active ? 'text-teal' : 'text-ink-muted hover:text-teal'

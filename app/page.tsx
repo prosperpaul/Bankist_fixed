@@ -32,6 +32,7 @@ import SupportPage from '@/components/support/SupportPage';
 import RewardsPage from '@/components/rewards/RewardsPage';
 import { getGoalById } from '@/lib/data';
 import Notification from '@/components/Notification';
+import TransactionsPage from '@/components/transactions/TransactionsPage';
 import type { NavTarget } from '@/components/layout/AppNav';
 
 type View =
@@ -53,6 +54,8 @@ type View =
   | 'support'
   | 'rewards'
   | 'investments'
+  | 'transactions'
+  | { kind: 'transaction'; key: number }
   | { kind: 'goal-detail'; goalId: string }
   | { kind: 'track-delivery'; cardId: string }
   | { kind: 'activate-card'; cardId: string }
@@ -89,6 +92,27 @@ export default function BankistApp() {
     setTimer(300);
     setView('dashboard');
   }, []);
+
+  // Bottom bar and "More" sheet destinations.
+  const navTo = useCallback(
+    (target: NavTarget) => {
+      if (target === 'logout') return void handleLogout();
+      const views: Record<Exclude<NavTarget, 'logout'>, View> = {
+        home: 'dashboard',
+        cards: 'cards',
+        transfer: 'transfer',
+        analytics: 'analytics',
+        loans: 'loan-center',
+        goals: 'goals',
+        investments: 'investments',
+        rewards: 'rewards',
+        support: 'support',
+        settings: 'settings',
+      };
+      setView(views[target]);
+    },
+    [handleLogout],
+  );
 
   // Logout Timer
   useEffect(() => {
@@ -482,6 +506,18 @@ export default function BankistApp() {
     );
   }
 
+  if (view === 'transactions' || (typeof view === 'object' && view.kind === 'transaction')) {
+    return (
+      <TransactionsPage
+        key={typeof view === 'object' ? view.key : 'list'}
+        currentAccount={currentAccount}
+        timer={timer}
+        onNavigate={navTo}
+        initialKey={typeof view === 'object' && view.kind === 'transaction' ? view.key : undefined}
+      />
+    );
+  }
+
   if (view === 'cards') {
     return (
       <>
@@ -495,22 +531,7 @@ export default function BankistApp() {
           onActivateCard={cardId => setView({ kind: 'activate-card', cardId })}
           onReplaceCard={cardId => setView({ kind: 'replace-card', cardId })}
           timer={timer}
-          onNavigate={target => {
-            if (target === 'logout') return handleLogout();
-            const views: Record<Exclude<NavTarget, 'logout'>, View> = {
-              home: 'dashboard',
-              cards: 'cards',
-              transfer: 'transfer',
-              analytics: 'analytics',
-              loans: 'loan-center',
-              goals: 'goals',
-              investments: 'investments',
-              rewards: 'rewards',
-              support: 'support',
-              settings: 'settings',
-            };
-            setView(views[target]);
-          }}
+          onNavigate={navTo}
         />
         <Notification message={notification} />
       </>
@@ -637,6 +658,9 @@ export default function BankistApp() {
         onNavigateToSupport={() => setView('support')}
         onNavigateToRewards={() => setView('rewards')}
         onNavigateToInvestments={() => setView('investments')}
+        onNavigateToTransactions={key =>
+          setView(key === undefined ? 'transactions' : { kind: 'transaction', key })
+        }
       />
       <Notification message={notification} />
     </>

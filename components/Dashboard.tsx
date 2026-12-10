@@ -41,6 +41,8 @@ interface DashboardProps {
   onNavigateToSupport: () => void;
   onNavigateToRewards: () => void;
   onNavigateToInvestments: () => void;
+  /** Open Transactions; with a key, open that transaction's details. */
+  onNavigateToTransactions?: (key?: number) => void;
 }
 
 // Design rule: thin 1.75px line icons everywhere.
@@ -128,6 +130,7 @@ export default function Dashboard({
   onNavigateToSupport,
   onNavigateToRewards,
   onNavigateToInvestments,
+  onNavigateToTransactions,
 }: DashboardProps) {
   const hidden = useSyncExternalStore(
     subscribeHidden,
@@ -225,7 +228,13 @@ export default function Dashboard({
         </div>
 
         <div className="mt-6 lg:col-span-5 lg:mt-0">
-          <RecentActivity movements={movements.slice(0, 6)} now={now} hidden={hidden} onSeeAll={onNavigateToAnalytics} />
+          <RecentActivity
+            movements={movements.slice(0, 6)}
+            now={now}
+            hidden={hidden}
+            onSeeAll={() => (onNavigateToTransactions ?? onNavigateToAnalytics)()}
+            onOpen={key => onNavigateToTransactions?.(key)}
+          />
         </div>
       </main>
 
@@ -414,7 +423,7 @@ function CardsCarousel({ cards, onOpen }: { cards: Card[]; onOpen: () => void })
   );
 }
 
-type Movement = { amount: number; merchant: string; category: TransactionCategory; date: Date; key: number };
+type Movement = { amount: number; merchant: string; category: TransactionCategory; date: Date; key: number; note?: string };
 
 function SpendingPulse({ movements, now, hidden }: { movements: Movement[]; now: Date; hidden: boolean }) {
   // Money out on each of the last 7 days, oldest first.
@@ -486,11 +495,13 @@ function RecentActivity({
   now,
   hidden,
   onSeeAll,
+  onOpen,
 }: {
   movements: Movement[];
   now: Date;
   hidden: boolean;
   onSeeAll: () => void;
+  onOpen: (key: number) => void;
 }) {
   // Group rows under "Today", "Yesterday", etc.
   const groups: { label: string; rows: Movement[] }[] = [];
@@ -533,11 +544,12 @@ function RecentActivity({
               const incoming = m.amount > 0;
               const delay = 200 + rowIndex++ * 60;
               return (
-                <li
-                  key={m.key}
-                  className="tw-enter flex items-center justify-between gap-3 p-3.5 transition-colors hover:bg-surface-container-low"
-                  style={{ animationDelay: `${delay}ms` }}
-                >
+                <li key={m.key} className="tw-enter" style={{ animationDelay: `${delay}ms` }}>
+                  <button
+                    type="button"
+                    onClick={() => onOpen(m.key)}
+                    className="flex w-full items-center justify-between gap-3 p-3.5 text-left outline-none transition-colors hover:bg-surface-container-low focus-visible:bg-surface-container-low"
+                  >
                   <div className="flex min-w-0 items-center gap-3">
                     <span
                       className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
@@ -554,8 +566,7 @@ function RecentActivity({
                         </span>
                       </div>
                       <p className="truncate text-body-sm text-ink-muted">
-                        {incoming ? 'Money in' : 'Card payment'} ·{' '}
-                        {m.date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
+                        {m.note ?? (incoming ? 'Money in' : 'Card payment')}
                       </p>
                     </div>
                   </div>
@@ -564,6 +575,7 @@ function RecentActivity({
                   >
                     {hidden ? '••••' : formatNairaSigned(m.amount)}
                   </span>
+                  </button>
                 </li>
               );
             })}
