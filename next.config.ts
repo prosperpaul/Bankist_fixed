@@ -1,15 +1,11 @@
-
-
 import type { NextConfig } from "next";
-import { join } from "path";
+import { realpathSync } from "fs";
 
 const nextConfig: NextConfig = {
-  /* existing config options */
-  
-
   turbopack: {
-    // explicitly set the project root
-    root: join(__dirname),
+    // realpathSync returns the canonical-case path on Windows,
+    // fixing pnpm/Turbopack path-comparison mismatch (Desktop vs desktop).
+    root: realpathSync(process.cwd()),
   },
 };
 

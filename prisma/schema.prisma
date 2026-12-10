@@ -1,0 +1,86 @@
+// Bankist schema — Phase 1: core auth + account + transaction models.
+// Run `pnpm prisma migrate dev --name <name>` after editing this file.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// One person who can log in.
+model User {
+  id          String   @id @default(cuid())
+  username    String   @unique
+  pinHash     String   // bcrypt hash of the 4-digit PIN
+  fullName    String
+  email       String?  @unique
+  phone       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  accounts    Account[]
+  sessions    Session[]
+}
+
+// A logged-in session. The cookie holds the `token` value; we look it up here
+// to find the user and enforce expiry. Deleting the row = logging the user out.
+model Session {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+// A bank account belonging to a user. One user can have many accounts later
+// (checking, savings, etc.) — for now we'll create one per signup.
+model Account {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Balance and interest rate kept as strings of decimal to avoid float drift.
+  // We'll parse them in code with a decimal lib later — Decimal type would be
+  // overkill for a portfolio app.
+  balance       Decimal  @default(0) @db.Decimal(14, 2)
+  currency      String   @default("EUR")
+  interestRate  Decimal  @default(1.2) @db.Decimal(5, 2)
+  createdAt     DateTime @default(now())
+
+  transactions  Transaction[]
+
+  @@index([userId])
+}
+
+enum TransactionKind {
+  TRANSFER_IN
+  TRANSFER_OUT
+  LOAN
+  DEPOSIT
+  WITHDRAWAL
+  INTEREST
+}
+
+// Every money movement is a row here. Two rows per transfer (one debit on the
+// sender's account, one credit on the recipient's), tied by transferGroupId so
+// we can show "you sent X to Y" later.
+model Transaction {
+  id              String          @id @default(cuid())
+  accountId       String
+  account         Account         @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  // Signed amount: positive = credit, negative = debit.
+  amount          Decimal         @db.Decimal(14, 2)
+  kind            TransactionKind
+  description     String?
+  // Links the two halves of a transfer together (same id on both rows).
+  transferGroupId String?
+  createdAt       DateTime        @default(now())
+
+  @@index([accountId, createdAt])
+  @@index([transferGroupId])
+}
