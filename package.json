@@ -35,6 +35,9 @@
       "@prisma/client",
       "@prisma/engines",
       "prisma"
-    ]
+    ],
+    "overrides": {
+      "baseline-browser-mapping": "^2.11.44"
+    }
   }
 }
