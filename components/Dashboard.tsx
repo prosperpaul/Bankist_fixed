@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import {
   ArrowDown,
   ArrowUp,
-  Bell,
   Car,
   CircleDollarSign,
   Eye,
@@ -26,6 +25,7 @@ import {
 import type { Account, Card, TransactionCategory } from '@/lib/types';
 import { getActivity, getCardsFor } from '@/lib/data';
 import { formatNaira, formatNairaSigned, formatNairaWhole } from '@/lib/format';
+import AppHeader from '@/components/layout/AppHeader';
 import AppNav, { type NavTarget } from '@/components/layout/AppNav';
 
 interface DashboardProps {
@@ -160,12 +160,6 @@ export default function Dashboard({
   const toggleHidden = () => setHiddenStored(!hidden);
 
   const firstName = currentAccount.owner.split(' ')[0] || 'there';
-  const initials = currentAccount.owner
-    .split(' ')
-    .map(s => s[0])
-    .slice(0, 2)
-    .join('')
-    .toUpperCase();
   const greeting =
     hour === null ? 'Hello' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
 
@@ -181,36 +175,46 @@ export default function Dashboard({
 
   const comingSoon = (what: string) => setToast(`${what} is coming soon`);
 
-  return (
-    <div className="min-h-screen bg-canvas text-ink font-sans pb-32">
-      {/* Top bar */}
-      <header className="sticky top-0 z-40 border-b border-line bg-card/95 backdrop-blur-sm">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-2 lg:px-8">
-          <h1 className="font-heading text-headline-sm text-ink">
-            {greeting}, {firstName}
-          </h1>
-          <div className="flex items-center gap-1">
-            <IconButton label={hidden ? 'Show amounts' : 'Hide amounts'} onClick={toggleHidden}>
-              {hidden ? <EyeOff size={22} strokeWidth={STROKE} /> : <Eye size={22} strokeWidth={STROKE} />}
-            </IconButton>
-            <IconButton label="Notifications" onClick={() => setToast('You have no new notifications')}>
-              <Bell size={22} strokeWidth={STROKE} />
-            </IconButton>
-            <button
-              type="button"
-              onClick={onNavigateToSettings}
-              aria-label="Your profile and settings"
-              className="ml-1 flex h-11 w-11 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-teal"
-            >
-              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-secondary-fixed text-label-lg text-on-secondary-fixed transition-transform duration-150 active:scale-95">
-                {initials}
-              </span>
-            </button>
-          </div>
-        </div>
-      </header>
+  const navigate = (target: NavTarget) => {
+    if (onNavigate) return onNavigate(target);
+    const go: Partial<Record<NavTarget, () => void>> = {
+      home: () => {},
+      cards: onNavigateToCards,
+      transfer: onNavigateToTransfer,
+      analytics: onNavigateToAnalytics,
+      loans: onNavigateToLoans,
+      goals: onNavigateToGoals,
+      investments: onNavigateToInvestments,
+      rewards: onNavigateToRewards,
+      support: onNavigateToSupport,
+      security: onNavigateToSettings,
+      logout: onLogout,
+  };
+          go[target]?.();
+          };
 
-      <main className="mx-auto max-w-[28rem] px-4 pt-5 lg:grid lg:max-w-6xl lg:grid-cols-12 lg:gap-8 lg:px-8 lg:pt-8">
+  return (
+    <div className="min-h-screen bg-canvas pb-32 font-sans text-ink lg:pb-12 lg:pl-64">
+      <AppHeader
+        ownerName={currentAccount.owner}
+        onBell={() => setToast('You have no new notifications')}
+        onNavigate={navigate}
+        left={
+          <p className="font-heading text-headline-sm text-ink">
+            {greeting}, {firstName}
+          </p>
+        }
+        actions={
+          <IconButton label={hidden ? 'Show amounts' : 'Hide amounts'} onClick={toggleHidden}>
+            {hidden ? <EyeOff size={22} strokeWidth={STROKE} /> : <Eye size={22} strokeWidth={STROKE} />}
+          </IconButton>
+        }
+      />
+
+      <main className="mx-auto max-w-[28rem] px-4 pt-5 lg:grid lg:max-w-[76rem] lg:grid-cols-12 lg:gap-8 lg:px-8 lg:pt-8">
+        <h1 className="mb-2 hidden font-heading text-headline-lg text-ink lg:col-span-12 lg:block">
+          {greeting}, {firstName}
+        </h1>
         <div className="space-y-6 lg:col-span-7">
           <BalanceBlock balance={currentAccount.balance} monthNet={monthNet} hidden={hidden} />
 
@@ -239,27 +243,7 @@ export default function Dashboard({
         </div>
       </main>
 
-      <AppNav
-        active="home"
-        timer={timer}
-        onNavigate={target => {
-          if (onNavigate) return onNavigate(target);
-          const go: Partial<Record<NavTarget, () => void>> = {
-            home: () => {},
-            cards: onNavigateToCards,
-            transfer: onNavigateToTransfer,
-            analytics: onNavigateToAnalytics,
-            loans: onNavigateToLoans,
-            goals: onNavigateToGoals,
-            investments: onNavigateToInvestments,
-            rewards: onNavigateToRewards,
-            support: onNavigateToSupport,
-            security: onNavigateToSettings,
-            logout: onLogout,
-          };
-          go[target]?.();
-        }}
-      />
+      <AppNav active="home" ownerName={currentAccount.owner} timer={timer} onNavigate={navigate} />
 
       {toast && (
         <div

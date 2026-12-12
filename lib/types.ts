@@ -168,6 +168,8 @@ export interface Card {
   frozen: boolean;
   spendingLimit: number;
   spendingUsed: number;
+  /** Most the card can spend in one day. Defaults to ₦250,000 (or the monthly limit, if lower). */
+  dailyLimit?: number;
   settings: CardSettings;
   status?: CardStatus;
   /** Colour of the card. Falls back to its position in the list. */

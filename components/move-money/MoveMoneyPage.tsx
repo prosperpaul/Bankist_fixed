@@ -176,8 +176,13 @@ export default function MoveMoneyPage({
   ];
 
   return (
-    <div className="min-h-screen bg-canvas pb-32 font-sans text-ink">
-      <AppHeader ownerName={currentAccount.owner} title="Move money" onBell={() => show('You have no new notifications')} />
+    <div className="min-h-screen bg-canvas pb-32 font-sans text-ink lg:pb-12 lg:pl-64">
+      <AppHeader
+        ownerName={currentAccount.owner}
+        title="Move money"
+        onBell={() => show('You have no new notifications')}
+        onNavigate={target => (target === 'transfer' ? setStep({ kind: 'hub' }) : onNavigate(target))}
+      />
 
       <main className="mx-auto max-w-[28rem] px-4 pt-5 lg:max-w-[40rem]">
         <h1 className="sr-only">Move money</h1>
@@ -274,7 +279,7 @@ export default function MoveMoneyPage({
         </section>
       </main>
 
-      <AppNav active="transfer" timer={timer} onNavigate={target => (target === 'transfer' ? setStep({ kind: 'hub' }) : onNavigate(target))} />
+      <AppNav active="transfer" ownerName={currentAccount.owner} timer={timer} onNavigate={target => (target === 'transfer' ? setStep({ kind: 'hub' }) : onNavigate(target))} />
 
       {requestOpen && <RequestSheet username={currentAccount.username} onClose={() => setRequestOpen(false)} onToast={show} />}
       <Toast toast={toast} onClose={clear} />

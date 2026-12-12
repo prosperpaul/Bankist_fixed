@@ -1,12 +1,15 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Bell, Clock, CreditCard, Landmark, PiggyBank, Plus, TrendingUp, type LucideIcon } from 'lucide-react';
+import { Clock, CreditCard, Landmark, PiggyBank, Plus, TrendingUp, type LucideIcon } from 'lucide-react';
 
 import type { Account, Card } from '@/lib/types';
 import { deriveSubAccounts } from '@/lib/data';
 import { formatNaira } from '@/lib/format';
+import AppHeader from '@/components/layout/AppHeader';
 import AppNav, { type NavTarget } from '@/components/layout/AppNav';
+import { useIsDesktop } from '@/lib/useIsDesktop';
+import CardsDesktop from './CardsDesktop';
 import CardDetailView, { type Toast } from './CardDetailView';
 import VerifyCodeScreen from './VerifyCodeScreen';
 import { cardBadge, cardKindLabel, cardSubtitle, last4, skinOf } from './skins';
@@ -52,19 +55,13 @@ export default function CardsPage({
   const [revealed, setRevealed] = useState<{ cardId: string; until: number } | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
   const [now] = useState(() => Date.now());
+  const desktop = useIsDesktop();
 
   useEffect(() => {
     if (!toast) return;
     const id = setTimeout(() => setToast(null), toast.action ? 5000 : 2600);
     return () => clearTimeout(id);
   }, [toast]);
-
-  const initials = currentAccount.owner
-    .split(' ')
-    .map(n => n[0])
-    .slice(0, 2)
-    .join('')
-    .toUpperCase();
 
   const navigate = (target: NavTarget) => {
     if (target === 'cards') return setScreen({ kind: 'list' });
@@ -128,28 +125,35 @@ export default function CardsPage({
   const detailCard = detailIndex >= 0 ? cards[detailIndex] : null;
 
   return (
-    <div className="min-h-screen bg-canvas pb-32 font-sans text-ink">
-      {/* Top bar */}
-      <header className="sticky top-0 z-30 border-b border-line bg-card/95 backdrop-blur-sm">
-        <div className="mx-auto flex max-w-[28rem] items-center justify-between px-4 py-2 lg:max-w-[40rem]">
-          <div className="flex items-center gap-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-surface-container text-label-lg text-ink">
-              {initials}
-            </span>
-            <span className="font-heading text-headline-sm text-ink">Bankist</span>
-          </div>
-          <button
-            type="button"
-            aria-label="Notifications"
-            onClick={() => setToast({ message: 'You have no new notifications' })}
-            className="flex h-11 w-11 items-center justify-center rounded-full text-ink outline-none hover:bg-surface-container focus-visible:ring-2 focus-visible:ring-teal"
-          >
-            <Bell size={22} strokeWidth={STROKE} />
-          </button>
-        </div>
-      </header>
+    <div className={`min-h-screen bg-canvas pb-32 font-sans text-ink ${onNavigate ? 'lg:pb-12 lg:pl-64' : ''}`}>
+      <AppHeader
+        ownerName={currentAccount.owner}
+        onBell={() => setToast({ message: 'You have no new notifications' })}
+        onNavigate={onNavigate ? navigate : undefined}
+        searchPlaceholder="Search cards and transactions…"
+      />
 
-      {detailCard ? (
+      {desktop && onNavigate ? (
+        <CardsDesktop
+          account={currentAccount}
+          cards={cards}
+          selectedId={detailCard?.id ?? cards[0]?.id ?? null}
+          revealedUntil={revealed && revealed.cardId === (detailCard?.id ?? cards[0]?.id) ? revealed.until : 0}
+          onSelect={id => {
+            hide();
+            setScreen({ kind: 'detail', cardId: id });
+          }}
+          onAdd={() => setAddOpen(true)}
+          onRequestReveal={id => setScreen({ kind: 'verify', cardId: id })}
+          onHide={hide}
+          onUpdate={updateCard}
+          onToast={setToast}
+          onReplace={onReplaceCard}
+          onTrackDelivery={onTrackDelivery}
+          onActivate={onActivateCard}
+          onSeeAll={() => navigate('transactions')}
+        />
+      ) : detailCard ? (
         <CardDetailView
           key={detailCard.id}
           card={detailCard}
@@ -238,7 +242,7 @@ export default function CardsPage({
         </main>
       )}
 
-      <AppNav active="cards" timer={timer} onNavigate={navigate} />
+      <AppNav active="cards" ownerName={onNavigate ? currentAccount.owner : undefined} timer={timer} onNavigate={navigate} />
 
       {addOpen && <AddCardSheet onClose={() => setAddOpen(false)} onPick={addCard} />}
 

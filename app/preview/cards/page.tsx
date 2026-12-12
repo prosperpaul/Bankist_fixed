@@ -38,6 +38,7 @@ function Preview() {
       onTrackDelivery={() => {}}
       onActivateCard={() => {}}
       onReplaceCard={() => {}}
+      onNavigate={() => {}}
       initialCardId={cardIndex !== null ? cards[Number(cardIndex)]?.id : undefined}
     />
   );

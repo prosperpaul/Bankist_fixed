@@ -6,6 +6,7 @@ import { Check, Copy, Download, FileCheck2, Share2 } from 'lucide-react';
 import type { Account } from '@/lib/types';
 import { getActivity } from '@/lib/data';
 import { formatNaira } from '@/lib/format';
+import { downloadFile, transactionsCsv } from '@/lib/download';
 import { Sheet } from '@/components/ui/Sheet';
 
 const STROKE = 1.75;
@@ -25,18 +26,6 @@ function periodRange(period: Period, now: Date): [Date, Date] {
   return [new Date(y, m - 2, 1), now];
 }
 
-function download(filename: string, text: string, type: string) {
-  const url = URL.createObjectURL(new Blob([text], { type }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
-// Quote a CSV cell if it holds a comma, quote or line break.
-const cell = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
-
 /** Download a statement (CSV, opens in Excel or Sheets) or an account letter. */
 export function StatementsSheet({
   account,
@@ -54,21 +43,8 @@ export function StatementsSheet({
   const day = (d: Date) => d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
 
   const downloadStatement = () => {
-    const lines = [
-      ['Date', 'Description', 'Category', 'Reference', 'Money in', 'Money out'].join(','),
-      ...[...rows].reverse().map(t =>
-        [
-          day(t.date),
-          cell(t.merchant),
-          t.category,
-          t.reference ?? '',
-          t.amount > 0 ? t.amount.toFixed(2) : '',
-          t.amount < 0 ? (-t.amount).toFixed(2) : '',
-        ].join(','),
-      ),
-    ];
     const label = periods.find(p => p.id === period)!.label.toLowerCase().replace(/ /g, '-');
-    download(`bankist-statement-${label}.csv`, lines.join('\n'), 'text/csv');
+    downloadFile(`bankist-statement-${label}.csv`, transactionsCsv(rows), 'text/csv');
     onDone('Statement downloaded');
   };
 
@@ -86,7 +62,7 @@ export function StatementsSheet({
       'This sample letter was produced by the Bankist demo app and is not a',
       'real bank document.',
     ].join('\n');
-    download('bankist-account-confirmation.txt', text, 'text/plain');
+    downloadFile('bankist-account-confirmation.txt', text, 'text/plain');
     onDone('Account letter downloaded');
   };
 

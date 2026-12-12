@@ -46,7 +46,11 @@ export default function SpendingChart({ buckets }: { buckets: Bucket[] }) {
                 className="group relative flex h-full flex-col items-center justify-end rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-teal"
               >
                 {isRead && !b.future && (
-                  <span className="tw-toast mb-1.5 whitespace-nowrap text-label-sm font-semibold tabular-nums text-ink">
+                  <span
+                    className={`tw-toast mb-1.5 whitespace-nowrap rounded-md text-label-sm font-semibold tabular-nums text-ink ${
+                      i === highest && !many ? 'bg-tertiary-fixed px-2 py-0.5' : ''
+                    }`}
+                  >
                     {formatNairaCompact(b.total)}
                   </span>
                 )}

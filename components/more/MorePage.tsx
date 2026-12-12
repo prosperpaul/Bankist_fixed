@@ -48,10 +48,11 @@ export default function MorePage({
   const secs = String(timer % 60).padStart(2, '0');
 
   return (
-    <div className="min-h-screen bg-canvas pb-28">
-      <AppHeader ownerName={currentAccount.owner} title="More" onBell={() => show('You have no new notifications')} />
+    <div className="min-h-screen bg-canvas pb-28 lg:pb-12 lg:pl-64">
+      <AppHeader ownerName={currentAccount.owner} title="More" onBell={() => show('You have no new notifications')} onNavigate={onNavigate} />
 
-      <main className="mx-auto max-w-[28rem] space-y-6 px-4 pt-4 lg:max-w-[40rem]">
+      <main className="mx-auto max-w-[28rem] space-y-6 px-4 pt-4 lg:max-w-[48rem] lg:px-8 lg:pt-8">
+        <h1 className="hidden font-heading text-headline-lg text-ink lg:block">More</h1>
         {/* Profile */}
         <button
           type="button"
@@ -131,7 +132,7 @@ export default function MorePage({
       )}
       {sheet === 'refer' && <ReferSheet account={currentAccount} onClose={() => setSheet(null)} onToast={show} />}
 
-      <AppNav active="more" timer={timer} onNavigate={onNavigate} />
+      <AppNav active="more" ownerName={currentAccount.owner} timer={timer} onNavigate={onNavigate} />
       <Toast toast={toast} onClose={clear} />
     </div>
   );

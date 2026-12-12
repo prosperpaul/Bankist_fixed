@@ -58,6 +58,7 @@ type View =
   | 'transactions'
   | 'send'
   | { kind: 'transaction'; key: number }
+  | { kind: 'search'; q: string }
   | { kind: 'goal-detail'; goalId: string }
   | { kind: 'track-delivery'; cardId: string }
   | { kind: 'activate-card'; cardId: string }
@@ -99,11 +100,13 @@ export default function BankistApp() {
   const navTo = useCallback(
     (target: NavTarget) => {
       if (target === 'logout') return void handleLogout();
-      const views: Record<Exclude<NavTarget, 'logout'>, View> = {
+      if (target.startsWith('search:')) return setView({ kind: 'search', q: target.slice('search:'.length) });
+      const views: Record<Exclude<NavTarget, 'logout' | `search:${string}`>, View> = {
         home: 'dashboard',
         cards: 'cards',
         transfer: 'transfer',
         analytics: 'analytics',
+        transactions: 'transactions',
         loans: 'loan-center',
         goals: 'goals',
         investments: 'investments',
@@ -118,7 +121,7 @@ export default function BankistApp() {
         limits: 'settings-limits',
         privacy: 'settings-privacy',
       };
-      setView(views[target]);
+      setView(views[target as keyof typeof views]);
     },
     [handleLogout],
   );
@@ -511,14 +514,18 @@ export default function BankistApp() {
     );
   }
 
-  if (view === 'transactions' || (typeof view === 'object' && view.kind === 'transaction')) {
+  if (view === 'transactions' || (typeof view === 'object' && (view.kind === 'transaction' || view.kind === 'search'))) {
+    const opened = typeof view === 'object' && view.kind === 'transaction' ? view.key : undefined;
+    const searched = typeof view === 'object' && view.kind === 'search' ? view.q : undefined;
     return (
       <TransactionsPage
-        key={typeof view === 'object' ? view.key : 'list'}
+        // A new key starts the page fresh, so a new search or link applies.
+        key={opened !== undefined ? `t${opened}` : searched !== undefined ? `q${searched}` : 'list'}
         currentAccount={currentAccount}
         timer={timer}
         onNavigate={navTo}
-        initialKey={typeof view === 'object' && view.kind === 'transaction' ? view.key : undefined}
+        initialKey={opened}
+        initialQuery={searched}
       />
     );
   }
