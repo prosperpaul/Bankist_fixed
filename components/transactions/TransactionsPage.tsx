@@ -1,10 +1,11 @@
 'use client';
 
-import { useMemo, useState, useSyncExternalStore } from 'react';
+import { useMemo, useState } from 'react';
 import { ArrowDownUp, Check, Search, SearchX, X } from 'lucide-react';
 
-import type { Account, TransactionCategory, TransactionChannel } from '@/lib/types';
+import type { Account, TransactionChannel } from '@/lib/types';
 import { getActivity } from '@/lib/data';
+import { saveCategoryOverride, useCategoryOverrides } from '@/lib/categoryOverrides';
 import { formatNaira, formatNairaSigned } from '@/lib/format';
 import AppHeader from '@/components/layout/AppHeader';
 import AppNav, { type NavTarget } from '@/components/layout/AppNav';
@@ -33,24 +34,6 @@ const sorts: { id: Sort; label: string }[] = [
   { id: 'oldest', label: 'Oldest first' },
   { id: 'largest', label: 'Largest amount' },
 ];
-
-// ---- Category changes, remembered in this browser per user ----
-const listeners = new Set<() => void>();
-const keyFor = (username: string) => `bankist:categories:${username}`;
-function subscribe(cb: () => void) {
-  listeners.add(cb);
-  window.addEventListener('storage', cb);
-  return () => {
-    listeners.delete(cb);
-    window.removeEventListener('storage', cb);
-  };
-}
-function saveOverride(username: string, key: number, category: TransactionCategory) {
-  const all = JSON.parse(localStorage.getItem(keyFor(username)) ?? '{}');
-  all[key] = category;
-  localStorage.setItem(keyFor(username), JSON.stringify(all));
-  listeners.forEach(cb => cb());
-}
 
 function sameDay(a: Date, b: Date) {
   return a.toDateString() === b.toDateString();
@@ -83,16 +66,12 @@ export default function TransactionsPage({
   const [openKey, setOpenKey] = useState<number | null>(initialKey ?? null);
   const [now] = useState(() => new Date());
 
-  const overridesRaw = useSyncExternalStore(
-    subscribe,
-    () => localStorage.getItem(keyFor(currentAccount.username)) ?? '{}',
-    () => '{}',
-  );
+  const overrides = useCategoryOverrides(currentAccount.username);
 
-  const all: Txn[] = useMemo(() => {
-    const overrides: Record<string, TransactionCategory> = JSON.parse(overridesRaw);
-    return getActivity(currentAccount).map(t => ({ ...t, category: overrides[t.key] ?? t.category }));
-  }, [currentAccount, overridesRaw]);
+  const all: Txn[] = useMemo(
+    () => getActivity(currentAccount).map(t => ({ ...t, category: overrides[t.key] ?? t.category })),
+    [currentAccount, overrides],
+  );
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -319,7 +298,7 @@ export default function TransactionsPage({
           txn={open}
           onClose={() => setOpenKey(null)}
           onChangeCategory={c => {
-            saveOverride(currentAccount.username, open.key, c);
+            saveCategoryOverride(currentAccount.username, open.key, c);
             show('Category updated');
           }}
           onCopied={ok => show(ok ? 'Reference copied' : "Couldn't copy the reference")}

@@ -99,3 +99,11 @@ export function formatNairaSigned(value: number): string {
 export function formatNairaWhole(value: number): string {
   return `₦${ngnWholeFormatter.format(Math.abs(value))}`;
 }
+
+/** Short naira for chart labels: "₦8,400", "₦142k", "₦1.2M". */
+export function formatNairaCompact(value: number): string {
+  const v = Math.abs(value);
+  if (v >= 1_000_000) return `₦${(v / 1_000_000).toFixed(v >= 10_000_000 ? 0 : 1).replace(/\.0$/, '')}M`;
+  if (v >= 10_000) return `₦${Math.round(v / 1000)}k`;
+  return `₦${ngnWholeFormatter.format(v)}`;
+}

@@ -8,8 +8,8 @@ import LoginForm from '@/components/LoginForm';
 import Dashboard from '@/components/Dashboard';
 import LoanCenterPage from '@/components/loan/LoanCenterPage';
 import LoanApplyPage from '@/components/loan/LoanApplyPage';
-import SettingsPage from '@/components/settings/SettingsPage';
-import SecurityPage from '@/components/settings/SecurityPage';
+import SecuritySettingsPage from '@/components/security/SecuritySettingsPage';
+import MorePage from '@/components/more/MorePage';
 import ProfilePage from '@/components/settings/ProfilePage';
 import NotificationsPage from '@/components/settings/NotificationsPage';
 import PrivacyPage from '@/components/settings/PrivacyPage';
@@ -19,7 +19,7 @@ import LinkedAccountsPage from '@/components/settings/LinkedAccountsPage';
 import InvestmentsPage from '@/components/investments/InvestmentsPage';
 import SessionExpiredPage from '@/components/SessionExpiredPage';
 import ForgotPinPage from '@/components/forgot-pin/ForgotPinPage';
-import AnalyticsPage from '@/components/analytics/AnalyticsPage';
+import InsightsPage from '@/components/insights/InsightsPage';
 import GoalsListPage from '@/components/goals/GoalsListPage';
 import GoalDetailPage from '@/components/goals/GoalDetailPage';
 import CardsPage from '@/components/cards/CardsPage';
@@ -41,7 +41,8 @@ type View =
   | 'loan-center'
   | 'loan-apply'
   | 'settings'
-  | 'settings-security'
+  | 'preferences'
+  | 'more'
   | 'settings-profile'
   | 'settings-notifications'
   | 'settings-privacy'
@@ -94,7 +95,7 @@ export default function BankistApp() {
     setView('dashboard');
   }, []);
 
-  // Bottom bar and "More" sheet destinations.
+  // Bottom bar and More page destinations.
   const navTo = useCallback(
     (target: NavTarget) => {
       if (target === 'logout') return void handleLogout();
@@ -108,7 +109,14 @@ export default function BankistApp() {
         investments: 'investments',
         rewards: 'rewards',
         support: 'support',
-        settings: 'settings',
+        more: 'more',
+        security: 'settings',
+        preferences: 'preferences',
+        profile: 'settings-profile',
+        'linked-accounts': 'settings-linked-accounts',
+        'notification-settings': 'settings-notifications',
+        limits: 'settings-limits',
+        privacy: 'settings-privacy',
       };
       setView(views[target]);
     },
@@ -333,24 +341,24 @@ export default function BankistApp() {
     );
   }
 
-  if (view === 'settings') {
+  if (view === 'more') {
+    return <MorePage currentAccount={currentAccount} timer={timer} onNavigate={navTo} />;
+  }
+
+  if (view === 'settings' || view === 'preferences') {
     return (
-      <>
-        <SettingsPage
-          currentAccount={currentAccount}
-          timer={timer}
-          onBack={() => setView('dashboard')}
-          onCloseAccount={handleCloseAccount}
-          onNotification={showNotification}
-          onOpenProfile={() => setView('settings-profile')}
-          onOpenSecurity={() => setView('settings-security')}
-          onOpenNotifications={() => setView('settings-notifications')}
-          onOpenPrivacy={() => setView('settings-privacy')}
-          onOpenLimits={() => setView('settings-limits')}
-          onOpenLinkedAccounts={() => setView('settings-linked-accounts')}
-        />
-        <Notification message={notification} />
-      </>
+      <SecuritySettingsPage
+        key={view}
+        currentAccount={currentAccount}
+        focus={view === 'preferences' ? 'preferences' : undefined}
+        onBack={() => setView('more')}
+        onNavigate={navTo}
+        onPinChanged={pin =>
+          // Demo accounts check the passcode in the browser, so keep it in step.
+          setCurrentAccount(prev => (prev && prev.pin ? { ...prev, pin: Number(pin) } : prev))
+        }
+        onCloseAccount={() => handleCloseAccount({ username: currentAccount.username, pin: 0 })}
+      />
     );
   }
 
@@ -359,22 +367,8 @@ export default function BankistApp() {
       <>
         <ProfilePage
           currentAccount={currentAccount}
-          onBack={() => setView('settings')}
+          onBack={() => setView('more')}
           onNotification={showNotification}
-        />
-        <Notification message={notification} />
-      </>
-    );
-  }
-
-  if (view === 'settings-security') {
-    return (
-      <>
-        <SecurityPage
-          currentAccount={currentAccount}
-          onBack={() => setView('settings')}
-          onNotification={showNotification}
-          onOpenPasskeys={() => setView('settings-passkeys')}
         />
         <Notification message={notification} />
       </>
@@ -386,7 +380,7 @@ export default function BankistApp() {
       <>
         <PasskeysPage
           currentAccount={currentAccount}
-          onBack={() => setView('settings-security')}
+          onBack={() => setView('settings')}
           onNotification={showNotification}
         />
         <Notification message={notification} />
@@ -399,7 +393,7 @@ export default function BankistApp() {
       <>
         <LinkedAccountsPage
           currentAccount={currentAccount}
-          onBack={() => setView('settings')}
+          onBack={() => setView('more')}
           onNotification={showNotification}
         />
         <Notification message={notification} />
@@ -412,7 +406,7 @@ export default function BankistApp() {
       <>
         <NotificationsPage
           currentAccount={currentAccount}
-          onBack={() => setView('settings')}
+          onBack={() => setView('more')}
           onNotification={showNotification}
         />
         <Notification message={notification} />
@@ -491,10 +485,11 @@ export default function BankistApp() {
   if (view === 'analytics') {
     return (
       <>
-        <AnalyticsPage
+        <InsightsPage
           currentAccount={currentAccount}
           timer={timer}
-          onBack={() => setView('dashboard')}
+          onNavigate={navTo}
+          onSeeTransactions={() => setView('transactions')}
         />
         <Notification message={notification} />
       </>
@@ -663,6 +658,7 @@ export default function BankistApp() {
         onNavigateToSend={() => setView('send')}
         onNavigateToLoans={() => setView('loan-center')}
         onNavigateToSettings={() => setView('settings')}
+        onNavigate={navTo}
         onNavigateToAnalytics={() => setView('analytics')}
         onNavigateToGoals={() => setView('goals')}
         onNavigateToCards={() => setView('cards')}

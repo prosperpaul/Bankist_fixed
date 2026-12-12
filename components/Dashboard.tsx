@@ -45,6 +45,8 @@ interface DashboardProps {
   onNavigateToTransactions?: (key?: number) => void;
   /** Go straight to choosing who to pay. */
   onNavigateToSend?: () => void;
+  /** Bottom-bar destinations. When given, used instead of the separate callbacks. */
+  onNavigate?: (target: NavTarget) => void;
 }
 
 // Design rule: thin 1.75px line icons everywhere.
@@ -134,6 +136,7 @@ export default function Dashboard({
   onNavigateToInvestments,
   onNavigateToTransactions,
   onNavigateToSend,
+  onNavigate,
 }: DashboardProps) {
   const hidden = useSyncExternalStore(
     subscribeHidden,
@@ -240,7 +243,8 @@ export default function Dashboard({
         active="home"
         timer={timer}
         onNavigate={target => {
-          const go: Record<NavTarget, () => void> = {
+          if (onNavigate) return onNavigate(target);
+          const go: Partial<Record<NavTarget, () => void>> = {
             home: () => {},
             cards: onNavigateToCards,
             transfer: onNavigateToTransfer,
@@ -250,10 +254,10 @@ export default function Dashboard({
             investments: onNavigateToInvestments,
             rewards: onNavigateToRewards,
             support: onNavigateToSupport,
-            settings: onNavigateToSettings,
+            security: onNavigateToSettings,
             logout: onLogout,
           };
-          go[target]();
+          go[target]?.();
         }}
       />
 
