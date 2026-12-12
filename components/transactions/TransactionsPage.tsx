@@ -4,7 +4,7 @@ import { useMemo, useState, useSyncExternalStore } from 'react';
 import { ArrowDownUp, Check, Search, SearchX, X } from 'lucide-react';
 
 import type { Account, TransactionCategory, TransactionChannel } from '@/lib/types';
-import { getTransactionMeta } from '@/lib/data';
+import { getActivity } from '@/lib/data';
 import { formatNaira, formatNairaSigned } from '@/lib/format';
 import AppHeader from '@/components/layout/AppHeader';
 import AppNav, { type NavTarget } from '@/components/layout/AppNav';
@@ -91,14 +91,8 @@ export default function TransactionsPage({
 
   const all: Txn[] = useMemo(() => {
     const overrides: Record<string, TransactionCategory> = JSON.parse(overridesRaw);
-    const list = currentAccount.transactions;
-    return list
-      .map((amount, i) => {
-        const meta = getTransactionMeta(amount, list.length - 1 - i);
-        return { ...meta, amount, key: i, category: overrides[i] ?? meta.category };
-      })
-      .reverse();
-  }, [currentAccount.transactions, overridesRaw]);
+    return getActivity(currentAccount).map(t => ({ ...t, category: overrides[t.key] ?? t.category }));
+  }, [currentAccount, overridesRaw]);
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();

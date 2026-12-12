@@ -7,8 +7,11 @@ export default function AppHeader({
   ownerName,
   onBell,
   wide = false,
+  title = 'Bankist',
 }: {
   ownerName: string;
+  /** Text next to the initials. Defaults to "Bankist". */
+  title?: string;
   onBell: () => void;
   /** Use the wider desktop width (for list pages). */
   wide?: boolean;
@@ -27,7 +30,7 @@ export default function AppHeader({
           <span className="flex h-11 w-11 items-center justify-center rounded-full bg-secondary-fixed text-label-lg text-on-secondary-fixed">
             {initials}
           </span>
-          <span className="font-heading text-headline-sm text-ink">Bankist</span>
+          <span className="font-heading text-headline-sm text-ink">{title}</span>
         </div>
         <button
           type="button"

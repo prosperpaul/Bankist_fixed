@@ -6,7 +6,6 @@ import type { Account, Card } from '@/lib/types';
 import { getCardsFor } from '@/lib/data';
 import LoginForm from '@/components/LoginForm';
 import Dashboard from '@/components/Dashboard';
-import TransferPage from '@/components/transfer/TransferPage';
 import LoanCenterPage from '@/components/loan/LoanCenterPage';
 import LoanApplyPage from '@/components/loan/LoanApplyPage';
 import SettingsPage from '@/components/settings/SettingsPage';
@@ -33,6 +32,7 @@ import RewardsPage from '@/components/rewards/RewardsPage';
 import { getGoalById } from '@/lib/data';
 import Notification from '@/components/Notification';
 import TransactionsPage from '@/components/transactions/TransactionsPage';
+import MoveMoneyPage, { type SentTransfer } from '@/components/move-money/MoveMoneyPage';
 import type { NavTarget } from '@/components/layout/AppNav';
 
 type View =
@@ -55,6 +55,7 @@ type View =
   | 'rewards'
   | 'investments'
   | 'transactions'
+  | 'send'
   | { kind: 'transaction'; key: number }
   | { kind: 'goal-detail'; goalId: string }
   | { kind: 'track-delivery'; cardId: string }
@@ -144,28 +145,39 @@ export default function BankistApp() {
     setSessionExpired(false);
   };
 
-  // TODO Phase 3: replace this with POST /api/transfer (atomic DB transaction).
-  // For now we optimistically update local state so the UI flows still work.
-  const handleTransfer = (data: { to: string; amount: number }) => {
-    if (!currentAccount) return;
-    if (data.amount <= 0 || data.amount > currentAccount.balance) {
-      showNotification('Invalid transfer amount');
-      return;
-    }
-    if (data.to === currentAccount.username) {
-      showNotification('Cannot transfer to yourself');
-      return;
-    }
-    setCurrentAccount(prev =>
-      prev
-        ? {
-            ...prev,
-            transactions: [...prev.transactions, -data.amount],
-            balance: prev.balance - data.amount,
-          }
-        : null
-    );
-    showNotification(`Transferred €${data.amount} to ${data.to}`);
+  // Money leaves the account in this browser only for now (the database
+  // version comes with the transfers API). The transfer and any fee become
+  // transactions with labels, so they show the recipient's name.
+  const handleSend = (t: SentTransfer) => {
+    setCurrentAccount(prev => {
+      if (!prev) return prev;
+      const transactions = [...prev.transactions, -t.amount];
+      const labels = { ...prev.labels };
+      labels[transactions.length - 1] = {
+        merchant: `Transfer to ${t.to.name}`,
+        note: t.note || (t.to.bank ? `${t.to.bank} · ${t.to.accountNumber}` : `@${t.to.username}`),
+        category: 'transfer',
+        channel: 'transfer',
+        status: 'completed',
+        reference: t.reference,
+        icon: 'call_made',
+        date: new Date(),
+      };
+      if (t.fee > 0) {
+        transactions.push(-t.fee);
+        labels[transactions.length - 1] = {
+          merchant: 'Transfer fee',
+          note: `To ${t.to.bank}`,
+          category: 'bills',
+          channel: 'bill',
+          status: 'completed',
+          reference: t.reference,
+          icon: 'receipt',
+          date: new Date(),
+        };
+      }
+      return { ...prev, transactions, labels, balance: prev.balance - t.amount - t.fee };
+    });
     setTimer(300);
   };
 
@@ -281,18 +293,16 @@ export default function BankistApp() {
     );
   }
 
-  if (view === 'transfer') {
+  if (view === 'transfer' || view === 'send') {
     return (
-      <>
-        <TransferPage
-          currentAccount={currentAccount}
-          accounts={[]}
-          onBack={() => setView('dashboard')}
-          onSubmit={handleTransfer}
-          onNotification={showNotification}
-        />
-        <Notification message={notification} />
-      </>
+      <MoveMoneyPage
+        key={view}
+        currentAccount={currentAccount}
+        timer={timer}
+        onNavigate={navTo}
+        onSend={handleSend}
+        startAt={view === 'send' ? 'recipient' : 'hub'}
+      />
     );
   }
 
@@ -650,6 +660,7 @@ export default function BankistApp() {
         timer={timer}
         onLogout={handleLogout}
         onNavigateToTransfer={() => setView('transfer')}
+        onNavigateToSend={() => setView('send')}
         onNavigateToLoans={() => setView('loan-center')}
         onNavigateToSettings={() => setView('settings')}
         onNavigateToAnalytics={() => setView('analytics')}

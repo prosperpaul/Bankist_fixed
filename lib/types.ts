@@ -2,6 +2,11 @@ export interface Account {
   owner: string;
   username: string;
   transactions: number[];
+  /**
+   * Extra details for specific transactions, keyed by their position in
+   * `transactions` (e.g. a transfer's recipient name and note).
+   */
+  labels?: Record<number, Partial<TransactionMeta>>;
   interestRate: number;
   pin: number;
   balance: number;
@@ -196,4 +201,13 @@ export interface CardDelivery {
   estimatedArrival: Date;
   currentStage: DeliveryStage;
   events: DeliveryEvent[];
+}
+
+/** Someone you can send money to. */
+export interface Contact {
+  name: string;
+  /** Bankist users have a username (@tag); others have a bank + account number. */
+  username?: string;
+  bank?: string;
+  accountNumber?: string;
 }

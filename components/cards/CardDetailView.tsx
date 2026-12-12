@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 
 import type { Account, Card, CardSettings, TransactionCategory } from '@/lib/types';
-import { getTransactionMeta } from '@/lib/data';
+import { getActivity } from '@/lib/data';
 import { formatNairaSigned, formatNairaWhole } from '@/lib/format';
 import { categoryIcons } from './categoryIcons';
 import { last4, skinOf } from './skins';
@@ -86,13 +86,10 @@ export default function CardDetailView({
 
   // Recent card payments: money out from the account.
   const payments = useMemo(() => {
-    const list = account.transactions;
-    return list
-      .map((amount, i) => ({ amount, ...getTransactionMeta(amount, list.length - 1 - i), key: i }))
-      .filter(m => m.amount < 0)
-      .reverse()
+    return getActivity(account)
+      .filter(m => m.amount < 0 && m.channel === 'card')
       .slice(0, 3);
-  }, [account.transactions]);
+  }, [account]);
 
   const toggleFreeze = () => {
     const freezing = !card.frozen;

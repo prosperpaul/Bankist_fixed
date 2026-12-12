@@ -48,7 +48,7 @@ export default function AppNav({
   timer,
   onNavigate,
 }: {
-  active: 'home' | 'cards' | 'analytics' | null;
+  active: 'home' | 'cards' | 'transfer' | 'analytics' | null;
   timer: number;
   onNavigate: (target: NavTarget) => void;
 }) {
@@ -63,12 +63,13 @@ export default function AppNav({
           <button
             type="button"
             onClick={() => onNavigate('transfer')}
+            aria-current={active === 'transfer' ? 'page' : undefined}
             className="group -mt-6 flex min-w-[64px] flex-col items-center outline-none"
           >
             <span className="flex h-14 w-14 items-center justify-center rounded-full bg-saffron text-ink shadow-[0_4px_14px_rgba(244,182,63,0.45)] transition-transform duration-150 group-hover:-translate-y-0.5 group-active:scale-95 group-focus-visible:ring-2 group-focus-visible:ring-teal">
               <ArrowLeftRight size={24} strokeWidth={STROKE} />
             </span>
-            <span className="mt-1 text-label-sm text-ink">Move money</span>
+            <span className={`mt-1 text-label-sm ${active === 'transfer' ? 'text-teal' : 'text-ink'}`}>Move money</span>
           </button>
           <NavItem label="Insights" icon={BarChart3} active={active === 'analytics'} onClick={() => onNavigate('analytics')} />
           <NavItem label="More" icon={MoreHorizontal} onClick={() => setMoreOpen(true)} />

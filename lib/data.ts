@@ -1,5 +1,6 @@
 import type {
   Account,
+  Contact,
   Bill,
   Budget,
   Card,
@@ -18,7 +19,7 @@ export const initialAccounts: Account[] = [
   {
     owner: 'Jerry Smith',
     username: 'jerry10',
-    transactions: [200, 450, -400, 3000, -650, -130, 70, 1300],
+    transactions: [20000, 45000, -40000, 300000, -65000, -13000, 7000, 130000],
     interestRate: 1.2,
     pin: 1111,
     balance: 0,
@@ -27,7 +28,7 @@ export const initialAccounts: Account[] = [
   {
     owner: 'Jessica Davis',
     username: 'davis10',
-    transactions: [5000, 3400, -150, -790, -3210, -1000, 8500, -30],
+    transactions: [500000, 340000, -15000, -79000, -321000, -100000, 850000, -3000],
     interestRate: 1.5,
     pin: 2222,
     balance: 0,
@@ -36,7 +37,7 @@ export const initialAccounts: Account[] = [
   {
     owner: 'Steven Thomas Williams',
     username: 'thomas10',
-    transactions: [200, -200, 340, -300, -20, 50, 400, -460],
+    transactions: [20000, -20000, 34000, -30000, -2000, 5000, 40000, -46000],
     interestRate: 0.7,
     pin: 3333,
     balance: 0,
@@ -45,7 +46,7 @@ export const initialAccounts: Account[] = [
   {
     owner: 'Sarah Smith',
     username: 'sarah10',
-    transactions: [430, 1000, 700, 50, 90],
+    transactions: [43000, 100000, 70000, 5000, 9000],
     interestRate: 1,
     pin: 4444,
     balance: 0,
@@ -91,7 +92,7 @@ export function getTransactionMeta(transaction: number, index: number): Transact
   date.setHours(8 + ((index * 5) % 12), (index * 17 + 4) % 60, 0, 0);
   const reference = referenceFor(transaction, index);
 
-  if (transaction >= 1000) {
+  if (transaction >= 100_000) {
     return {
       merchant: 'Salary credit',
       category: 'income',
@@ -120,6 +121,41 @@ export function getTransactionMeta(transaction: number, index: number): Transact
   const status = index <= 1 && pick.channel === 'bill' ? 'pending' : 'completed';
   return { ...pick, date, status, reference };
 }
+
+/**
+ * The account's transactions, newest first, with their details filled in.
+ * `key` is the position in `account.transactions` and never changes.
+ */
+export function getActivity(account: Account) {
+  const list = account.transactions;
+  return list
+    .map((amount, i) => ({
+      ...getTransactionMeta(amount, list.length - 1 - i),
+      ...account.labels?.[i],
+      amount,
+      key: i,
+    }))
+    .reverse();
+}
+
+/** People you can send money to (sample data). */
+export const contacts: Contact[] = [
+  { name: 'Jessica Davis', username: 'davis10' },
+  { name: 'Tunde Bakare', bank: 'GTBank', accountNumber: '0123456789' },
+  { name: 'Chioma Okafor', bank: 'Access Bank', accountNumber: '0098765432' },
+  { name: 'Steven Thomas Williams', username: 'thomas10' },
+  { name: 'Sarah Smith', username: 'sarah10' },
+  { name: 'Jerry Smith', username: 'jerry10' },
+];
+
+/** Nigerian banks for "Bank transfer". */
+export const banks = ['Access Bank', 'First Bank', 'GTBank', 'Kuda', 'Moniepoint', 'OPay', 'UBA', 'Zenith Bank'];
+
+/** Regular payments shown under "Scheduled and recurring". */
+export const scheduledPayments = [
+  { id: 'rent', name: 'Rent · Lekki Phase 1', schedule: 'Monthly · Next on 1st', amount: 450_000, icon: 'home' },
+  { id: 'power', name: 'Ikeja Electric', schedule: 'Monthly · 15th', amount: 12_500, icon: 'bolt' },
+];
 
 export function deriveSubAccounts(account: Account): SubAccount[] {
   const checking = Math.round(account.balance * 0.65 * 100) / 100;

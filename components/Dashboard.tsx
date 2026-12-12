@@ -24,7 +24,7 @@ import {
 } from 'lucide-react';
 
 import type { Account, Card, TransactionCategory } from '@/lib/types';
-import { getCardsFor, getTransactionMeta } from '@/lib/data';
+import { getActivity, getCardsFor } from '@/lib/data';
 import { formatNaira, formatNairaSigned, formatNairaWhole } from '@/lib/format';
 import AppNav, { type NavTarget } from '@/components/layout/AppNav';
 
@@ -43,6 +43,8 @@ interface DashboardProps {
   onNavigateToInvestments: () => void;
   /** Open Transactions; with a key, open that transaction's details. */
   onNavigateToTransactions?: (key?: number) => void;
+  /** Go straight to choosing who to pay. */
+  onNavigateToSend?: () => void;
 }
 
 // Design rule: thin 1.75px line icons everywhere.
@@ -131,6 +133,7 @@ export default function Dashboard({
   onNavigateToRewards,
   onNavigateToInvestments,
   onNavigateToTransactions,
+  onNavigateToSend,
 }: DashboardProps) {
   const hidden = useSyncExternalStore(
     subscribeHidden,
@@ -164,12 +167,7 @@ export default function Dashboard({
     hour === null ? 'Hello' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
 
   // Newest transaction is last in the array; give each one its date and details.
-  const movements = useMemo(() => {
-    const list = currentAccount.transactions;
-    return list
-      .map((amount, i) => ({ amount, ...getTransactionMeta(amount, list.length - 1 - i), key: i }))
-      .reverse();
-  }, [currentAccount.transactions]);
+  const movements = useMemo(() => getActivity(currentAccount), [currentAccount]);
 
   const now = useMemo(() => new Date(), []);
   const monthNet = movements
@@ -215,8 +213,8 @@ export default function Dashboard({
 
           {/* Quick actions — Send is the one saffron "key action" on this screen */}
           <section aria-label="Quick actions" className="tw-enter grid grid-cols-5 gap-2" style={{ animationDelay: '80ms' }}>
-            <QuickAction label="Send" icon={ArrowUp} primary onClick={onNavigateToTransfer} />
-            <QuickAction label="Request" icon={ArrowDown} onClick={() => comingSoon('Requesting money')} />
+            <QuickAction label="Send" icon={ArrowUp} primary onClick={onNavigateToSend ?? onNavigateToTransfer} />
+            <QuickAction label="Request" icon={ArrowDown} onClick={onNavigateToTransfer} />
             <QuickAction label="Bills" icon={Receipt} onClick={() => comingSoon('Paying bills')} />
             <QuickAction label="Top up" icon={Plus} onClick={() => comingSoon('Top up')} />
             <QuickAction label="Exchange" icon={RefreshCw} onClick={() => comingSoon('Exchange')} />
