@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { hashPin, createSession } from '@/lib/auth';
 import { accountToClientShape } from '@/lib/serialize';
+import { weakPinReason } from '@/lib/pinRules';
 
 export async function POST(req: Request) {
   const body = await req.json().catch(() => null);
@@ -13,9 +14,11 @@ export async function POST(req: Request) {
   if (typeof username !== 'string' || !/^[a-z0-9_]{3,20}$/i.test(username)) {
     return NextResponse.json({ error: 'Username must be 3–20 letters/digits/underscores.' }, { status: 400 });
   }
-  if (typeof pin !== 'number' && !/^\d{4}$/.test(String(pin))) {
+  if (!/^\d{4}$/.test(String(pin))) {
     return NextResponse.json({ error: 'PIN must be 4 digits.' }, { status: 400 });
   }
+  const weak = weakPinReason(String(pin));
+  if (weak) return NextResponse.json({ error: weak }, { status: 400 });
   if (typeof fullName !== 'string' || fullName.trim().length < 2) {
     return NextResponse.json({ error: 'Full name required.' }, { status: 400 });
   }
@@ -25,7 +28,15 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Username taken.' }, { status: 409 });
   }
 
-  const pinHash = await hashPin(pin);
+  // Emails are unique in the database: say so plainly instead of failing with a 500.
+  if (typeof email === 'string' && email.trim()) {
+    const emailUsed = await prisma.user.findFirst({ where: { email: { equals: email.trim(), mode: 'insensitive' } } });
+    if (emailUsed) {
+      return NextResponse.json({ error: 'An account already uses this email. Log in, or reset your passcode from the login screen.' }, { status: 400 });
+    }
+  }
+
+  const pinHash = await hashPin(String(pin));
 
   // Create user + their first account in one go.
   const user = await prisma.user.create({
@@ -33,7 +44,7 @@ export async function POST(req: Request) {
       username: username.toLowerCase(),
       pinHash,
       fullName: fullName.trim(),
-      email: email || null,
+      email: typeof email === 'string' && email.trim() ? email.trim().toLowerCase() : null,
       phone: phone || null,
       accounts: { create: {} }, // creates one Account with default balance/currency/rate
     },

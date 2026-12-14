@@ -1,64 +1,72 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import { ArrowLeft, HelpCircle, Waves } from 'lucide-react';
 
-interface SignupShellProps {
-  onBack: () => void;
+const STROKE = 1.75;
+
+/** Frame for the "open an account" steps: back, logo, help, progress bar. */
+export default function SignupShell({
+  step,
+  total,
+  onBack,
+  onHelp,
+  children,
+}: {
+  /** Current step (1-based); 0 hides the progress bar. */
+  step: number;
+  total: number;
+  onBack?: () => void;
+  onHelp: () => void;
   children: ReactNode;
-}
-
-export default function SignupShell({ onBack, children }: SignupShellProps) {
+}) {
   return (
-    <div className="relative min-h-screen overflow-hidden bg-[#0a0a1f] text-white">
-      {/* Background ambient blobs — same vibe as login */}
-      <div className="pointer-events-none absolute inset-0 -z-10">
-        <div className="absolute -top-32 -left-20 h-[28rem] w-[28rem] rounded-full bg-[#7c3aed] opacity-25 blur-3xl" />
-        <div className="absolute top-1/3 -right-32 h-[32rem] w-[32rem] rounded-full bg-[#06b6d4] opacity-15 blur-3xl" />
-        <div className="absolute -bottom-40 left-1/4 h-[24rem] w-[24rem] rounded-full bg-[#ec4899] opacity-15 blur-3xl" />
-      </div>
-      <div
-        className="pointer-events-none absolute inset-0 -z-10 opacity-[0.03]"
-        style={{
-          backgroundImage:
-            'radial-gradient(circle at 1px 1px, white 1px, transparent 0)',
-          backgroundSize: '24px 24px',
-        }}
-      />
-
-      {/* Header */}
-      <header className="flex items-center justify-between px-6 py-6 md:px-10">
-        <div className="flex items-center gap-3">
-          <button
-            onClick={onBack}
-            className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/5 text-white/80 backdrop-blur transition hover:border-white/20 hover:bg-white/10"
-            aria-label="Back"
-          >
-            <span className="material-symbols-outlined" style={{ fontSize: 20 }}>
-              arrow_back
+    <div className="min-h-screen bg-canvas font-sans text-ink">
+      <header className="sticky top-0 z-30 border-b border-line bg-card/95 backdrop-blur-sm">
+        <div className="mx-auto flex h-16 max-w-[40rem] items-center gap-2 px-4">
+          {onBack ? (
+            <button
+              type="button"
+              onClick={onBack}
+              aria-label="Back"
+              className="flex h-11 w-11 items-center justify-center rounded-full text-ink outline-none hover:bg-surface-container focus-visible:ring-2 focus-visible:ring-teal"
+            >
+              <ArrowLeft size={22} strokeWidth={STROKE} />
+            </button>
+          ) : (
+            <span className="w-11" />
+          )}
+          <div className="flex flex-1 items-center justify-center gap-2">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-petrol text-white">
+              <Waves size={18} strokeWidth={STROKE} />
             </span>
-          </button>
-          <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-[#a78bfa] to-[#06b6d4]">
-              <span className="material-symbols-outlined text-white" style={{ fontSize: 16 }}>
-                account_balance
-              </span>
-            </div>
-            <span className="text-base font-bold tracking-tight">Bankist</span>
+            <span className="font-heading text-headline-sm">Bankist</span>
           </div>
+          <button
+            type="button"
+            onClick={onHelp}
+            aria-label="Help"
+            className="flex h-11 w-11 items-center justify-center rounded-full text-ink outline-none hover:bg-surface-container focus-visible:ring-2 focus-visible:ring-teal"
+          >
+            <HelpCircle size={22} strokeWidth={STROKE} />
+          </button>
         </div>
-        <button
-          className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/5 text-white/70 backdrop-blur transition hover:border-white/20 hover:bg-white/10 hover:text-white"
-          aria-label="Help"
-        >
-          <span className="material-symbols-outlined" style={{ fontSize: 20 }}>
-            help_outline
-          </span>
-        </button>
+        {step > 0 && (
+          <div
+            className="h-1 bg-surface-container"
+            role="progressbar"
+            aria-label="Progress"
+            aria-valuemin={1}
+            aria-valuemax={total}
+            aria-valuenow={step}
+            aria-valuetext={`Step ${step} of ${total}`}
+          >
+            <div className="h-full rounded-r-full bg-saffron transition-[width] duration-500 ease-out" style={{ width: `${(step / total) * 100}%` }} />
+          </div>
+        )}
       </header>
 
-      <main className="flex min-h-[calc(100vh-7rem)] items-center justify-center px-6 pb-12">
-        {children}
-      </main>
+      <main className="mx-auto max-w-[28rem] px-4 pb-16 pt-8">{children}</main>
     </div>
   );
 }

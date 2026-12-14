@@ -240,51 +240,33 @@ export default function BankistApp() {
     }
 
     if (showForgotPin) {
-      return (
-        <>
-          <ForgotPinPage
-            accounts={[]}
-            onClose={() => setShowForgotPin(false)}
-            onResetPin={() => {
-              // TODO Phase 2b: wire to POST /api/auth/reset-pin
-            }}
-            onNotification={showNotification}
-          />
-          <Notification message={notification} />
-        </>
-      );
+      return <ForgotPinPage onClose={() => setShowForgotPin(false)} />;
     }
 
     if (showSignup) {
       return (
         <>
           <SignupPage
-            existingUsernames={[]}
             onCancel={() => setShowSignup(false)}
-            onGoToLogin={() => setShowSignup(false)}
-            onCreateAccount={async account => {
+            onCreate={async req => {
               try {
                 const res = await fetch('/api/auth/signup', {
                   method: 'POST',
                   headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({
-                    username: account.username,
-                    pin: account.pin,
-                    fullName: account.owner,
-                  }),
+                  body: JSON.stringify(req),
                 });
-                const data = await res.json();
-                if (!res.ok) {
-                  showNotification(data.error ?? 'Signup failed');
-                  return;
-                }
-                setCurrentAccount(data.account);
-                setShowSignup(false);
+                const data = await res.json().catch(() => ({}));
+                if (res.ok) return { ok: true, account: data.account };
+                return { ok: false, taken: res.status === 409, error: data.error ?? "We couldn't open your account. Try again." };
               } catch {
-                showNotification('Network error — try again.');
+                return { ok: false, error: 'No connection. Check your internet and try again.' };
               }
             }}
-            onNotification={showNotification}
+            onFinish={account => {
+              setCurrentAccount(account);
+              setShowSignup(false);
+              setView('dashboard');
+            }}
           />
           <Notification message={notification} />
         </>
