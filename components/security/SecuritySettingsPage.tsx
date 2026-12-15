@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 import { ArrowLeft, Gauge, Lock, ShieldAlert, ShieldCheck } from 'lucide-react';
 
 import type { Account } from '@/lib/types';
-import { useStoredValue } from '@/lib/storedValue';
 import type { NavTarget } from '@/components/layout/AppNav';
 import { Toast, useToast } from '@/components/ui/Toast';
 import { Group, Row, SwitchRow } from '@/components/ui/SettingsList';
@@ -14,18 +13,13 @@ import {
   CurrencySheet,
   DevicesSheet,
   TwoFactorSheet,
-  thisDeviceName,
   twoFactorLabel,
-  type Device,
-  type TwoFactor,
 } from './SecuritySheets';
+import { useSecurityPrefs } from './useSecurityPrefs';
 
 const STROKE = 1.75;
 export type SheetName = '2fa' | 'pin' | 'devices' | 'currency' | 'close';
 
-const otherDevices: Device[] = [
-  { id: 'iphone', name: 'iPhone 15 Pro', detail: 'Lagos · active 2 days ago' },
-];
 
 export default function SecuritySettingsPage({
   currentAccount,
@@ -50,38 +44,14 @@ export default function SecuritySettingsPage({
   const [sheet, setSheet] = useState<SheetName | null>(initialSheet);
   const user = currentAccount.username;
 
-  // Remembered in this browser, per user where it's about the account.
-  const [biometric, setBiometric] = useStoredValue(`bankist:biometric:${user}`, true);
-  const [twoFactor, setTwoFactor] = useStoredValue<TwoFactor>(`bankist:2fa:${user}`, { sms: true, app: true });
-  const [signedOut, setSignedOut] = useStoredValue<string[]>(`bankist:signed-out-devices:${user}`, []);
-  const [push, setPush] = useStoredValue('bankist:push', true);
-  // Same flag as the eye button on Home: on means balances start hidden.
-  const [hidden, setHidden] = useStoredValue('bankist:hide-amounts', 0);
-
-  const devices: Device[] = [
-    { id: 'this', name: thisDeviceName(), detail: 'Signed in now', current: true },
-    ...otherDevices.filter(d => !signedOut.includes(d.id)),
-  ];
+  const prefs = useSecurityPrefs(user, show);
+  const { biometric, twoFactor, devices } = prefs;
   const twoFactorOn = twoFactor.sms || twoFactor.app;
   const protectedFully = twoFactorOn && biometric;
 
   useEffect(() => {
     if (focus) document.getElementById(focus)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [focus]);
-
-  const togglePush = async (next: boolean) => {
-    if (!next) {
-      setPush(false);
-      return show('Push notifications turned off');
-    }
-    // Ask the browser for permission. If it's blocked, the switch stays off.
-    if (typeof Notification !== 'undefined' && Notification.permission !== 'granted') {
-      const answer = await Notification.requestPermission().catch(() => 'denied' as const);
-      if (answer !== 'granted') return show('Notifications are blocked. Allow them in your browser settings.');
-    }
-    setPush(true);
-    show('Push notifications turned on');
-  };
 
   return (
     <div className="min-h-screen bg-canvas pb-12">
@@ -133,10 +103,7 @@ export default function SecuritySettingsPage({
             label="Biometric login"
             hint="Face ID or fingerprint on this device"
             checked={biometric}
-            onChange={next => {
-              setBiometric(next);
-              show(next ? 'Biometric login turned on' : 'Biometric login turned off');
-            }}
+            onChange={prefs.setBiometric}
           />
           <Row label="Two-factor authentication" value={twoFactorLabel(twoFactor)} onClick={() => setSheet('2fa')} />
           <Row label="Change transaction PIN" onClick={() => setSheet('pin')} />
@@ -149,15 +116,12 @@ export default function SecuritySettingsPage({
 
         <Group title="Preferences" id="preferences" delay={80}>
           <Row label="Primary currency" value="NGN (₦)" onClick={() => setSheet('currency')} />
-          <SwitchRow label="Push notifications" checked={push} onChange={togglePush} />
+          <SwitchRow label="Push notifications" checked={prefs.push} onChange={prefs.togglePush} />
           <SwitchRow
             label="Hide balances on launch"
             hint="Tap the eye on Home to show them"
-            checked={hidden === 1}
-            onChange={next => {
-              setHidden(next ? 1 : 0);
-              show(next ? 'Balances will be hidden' : 'Balances will be shown');
-            }}
+            checked={prefs.hidden}
+            onChange={prefs.setHidden}
           />
         </Group>
 
@@ -182,9 +146,8 @@ export default function SecuritySettingsPage({
           current={twoFactor}
           onClose={() => setSheet(null)}
           onSave={next => {
-            setTwoFactor(next);
+            prefs.saveTwoFactor(next);
             setSheet(null);
-            show(next.sms || next.app ? 'Two-factor settings saved' : 'Two-factor authentication turned off');
           }}
         />
       )}
@@ -195,11 +158,7 @@ export default function SecuritySettingsPage({
         <DevicesSheet
           devices={devices}
           onClose={() => setSheet(null)}
-          onSignOut={id => {
-            const name = devices.find(d => d.id === id)?.name;
-            setSignedOut([...signedOut, id]);
-            show(`${name} signed out`);
-          }}
+          onSignOut={prefs.signOutDevice}
         />
       )}
       {sheet === 'currency' && <CurrencySheet onClose={() => setSheet(null)} />}

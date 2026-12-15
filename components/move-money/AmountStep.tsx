@@ -27,6 +27,7 @@ function display(text: string) {
 export default function AmountStep({
   to,
   balance,
+  remainingToday = Infinity,
   initialAmount,
   initialNote,
   onBack,
@@ -34,6 +35,8 @@ export default function AmountStep({
 }: {
   to: Contact;
   balance: number;
+  /** What's left of today's transfer limit. */
+  remainingToday?: number;
   initialAmount?: number;
   initialNote?: string;
   onBack: () => void;
@@ -45,7 +48,11 @@ export default function AmountStep({
 
   const amount = toNumber(text);
   const error =
-    amount > balance ? "That's more than your available balance." : amount > 0 && amount < MIN ? `The smallest transfer is ${formatNairaWhole(MIN)}.` : '';
+    amount > balance
+      ? "That's more than your available balance."
+      : amount > remainingToday
+        ? `That's over today's transfer limit. You can send up to ${formatNairaWhole(remainingToday)} more today.`
+        : amount > 0 && amount < MIN ? `The smallest transfer is ${formatNairaWhole(MIN)}.` : '';
   const canContinue = amount >= MIN && !error;
 
   const press = useCallback((key: string) => {

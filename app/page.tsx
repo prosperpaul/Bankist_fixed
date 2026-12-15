@@ -327,7 +327,14 @@ export default function BankistApp() {
   }
 
   if (view === 'more') {
-    return <MorePage currentAccount={currentAccount} timer={timer} onNavigate={navTo} />;
+    return (
+      <MorePage
+        currentAccount={currentAccount}
+        timer={timer}
+        onNavigate={navTo}
+        onPinChanged={pin => setCurrentAccount(prev => (prev && prev.pin ? { ...prev, pin: Number(pin) } : prev))}
+      />
+    );
   }
 
   if (view === 'settings' || view === 'preferences') {

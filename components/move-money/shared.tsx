@@ -68,3 +68,13 @@ export function StepHeader({ title, onBack, center = false }: { title: string; o
     </div>
   );
 }
+
+/** Most you can send in transfers per day (sample figure for the demo). */
+export const DAILY_TRANSFER_LIMIT = 1_000_000;
+
+/** Total sent in transfers today, so the daily limit can be checked. */
+export function sentToday(activity: { amount: number; channel?: string; date: Date }[], now = new Date()) {
+  return activity
+    .filter(t => t.amount < 0 && t.channel === 'transfer' && t.date.toDateString() === now.toDateString())
+    .reduce((sum, t) => sum - t.amount, 0);
+}

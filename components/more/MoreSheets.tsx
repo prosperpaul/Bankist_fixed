@@ -10,9 +10,10 @@ import { downloadFile, transactionsCsv } from '@/lib/download';
 import { Sheet } from '@/components/ui/Sheet';
 
 const STROKE = 1.75;
+export const REFERRAL_BONUS = 2500;
 
-type Period = 'this-month' | 'last-month' | '3-months';
-const periods: { id: Period; label: string }[] = [
+export type Period = 'this-month' | 'last-month' | '3-months';
+export const periods: { id: Period; label: string }[] = [
   { id: 'this-month', label: 'This month' },
   { id: 'last-month', label: 'Last month' },
   { id: '3-months', label: 'Last 3 months' },
@@ -24,6 +25,42 @@ function periodRange(period: Period, now: Date): [Date, Date] {
   if (period === 'this-month') return [new Date(y, m, 1), now];
   if (period === 'last-month') return [new Date(y, m - 1, 1), new Date(y, m, 0, 23, 59, 59)];
   return [new Date(y, m - 2, 1), now];
+}
+
+const day = (d: Date) => d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+
+/** Transactions in a statement period. */
+export function statementRows(account: Account, period: Period, now: Date) {
+  const [from, to] = periodRange(period, now);
+  return getActivity(account).filter(t => t.date >= from && t.date <= to);
+}
+
+/** Save a statement as CSV. Returns what to tell the user. */
+export function downloadStatement(account: Account, period: Period, now = new Date()) {
+  const rows = statementRows(account, period, now);
+  const label = periods.find(p => p.id === period)!.label;
+  if (rows.length === 0) return `No transactions ${label.toLowerCase().startsWith('last 3') ? 'in the last 3 months' : label.toLowerCase()}`;
+  downloadFile(`bankist-statement-${label.toLowerCase().replace(/ /g, '-')}.csv`, transactionsCsv(rows), 'text/csv');
+  return 'Statement downloaded';
+}
+
+/** Save a sample account confirmation letter. */
+export function downloadLetter(account: Account, now = new Date()) {
+  const text = [
+    'BANKIST — ACCOUNT CONFIRMATION (SAMPLE)',
+    '',
+    `Date: ${day(now)}`,
+    '',
+    `This is to confirm that ${account.owner} (@${account.username}) holds an`,
+    'account with Bankist, in good standing.',
+    '',
+    `Available balance: ${formatNaira(account.balance)}`,
+    '',
+    'This sample letter was produced by the Bankist demo app and is not a',
+    'real bank document.',
+  ].join('\n');
+  downloadFile('bankist-account-confirmation.txt', text, 'text/plain');
+  return 'Account letter downloaded';
 }
 
 /** Download a statement (CSV, opens in Excel or Sheets) or an account letter. */
@@ -39,33 +76,7 @@ export function StatementsSheet({
   const [period, setPeriod] = useState<Period>('this-month');
   const [now] = useState(() => new Date());
   const [from, to] = periodRange(period, now);
-  const rows = getActivity(account).filter(t => t.date >= from && t.date <= to);
-  const day = (d: Date) => d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-
-  const downloadStatement = () => {
-    const label = periods.find(p => p.id === period)!.label.toLowerCase().replace(/ /g, '-');
-    downloadFile(`bankist-statement-${label}.csv`, transactionsCsv(rows), 'text/csv');
-    onDone('Statement downloaded');
-  };
-
-  const downloadLetter = () => {
-    const text = [
-      'BANKIST — ACCOUNT CONFIRMATION (SAMPLE)',
-      '',
-      `Date: ${day(now)}`,
-      '',
-      `This is to confirm that ${account.owner} (@${account.username}) holds an`,
-      'account with Bankist, in good standing.',
-      '',
-      `Available balance: ${formatNaira(account.balance)}`,
-      '',
-      'This sample letter was produced by the Bankist demo app and is not a',
-      'real bank document.',
-    ].join('\n');
-    downloadFile('bankist-account-confirmation.txt', text, 'text/plain');
-    onDone('Account letter downloaded');
-  };
-
+  const rows = statementRows(account, period, now);
   return (
     <Sheet label="Statements & documents" onClose={onClose}>
       <h3 className="mb-2 text-label-md text-ink-muted">Account statement</h3>
@@ -90,7 +101,7 @@ export function StatementsSheet({
       </p>
       <button
         type="button"
-        onClick={downloadStatement}
+        onClick={() => onDone(downloadStatement(account, period, now))}
         disabled={rows.length === 0}
         className="mt-4 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-saffron text-label-lg text-ink outline-none transition hover:bg-saffron-deep focus-visible:ring-2 focus-visible:ring-teal disabled:opacity-50"
       >
@@ -101,7 +112,7 @@ export function StatementsSheet({
       <h3 className="mb-2 mt-6 text-label-md text-ink-muted">Documents</h3>
       <button
         type="button"
-        onClick={downloadLetter}
+        onClick={() => onDone(downloadLetter(account, now))}
         className="flex min-h-[60px] w-full items-center gap-4 rounded-2xl border border-line px-4 text-left outline-none transition hover:bg-surface-container-low focus-visible:ring-2 focus-visible:ring-teal"
       >
         <FileCheck2 size={22} strokeWidth={STROKE} className="text-teal" />

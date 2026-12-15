@@ -22,20 +22,25 @@ import AppHeader from '@/components/layout/AppHeader';
 import AppNav, { type NavTarget } from '@/components/layout/AppNav';
 import { Toast, useToast } from '@/components/ui/Toast';
 import { Group, Row } from '@/components/ui/SettingsList';
-import { ReferSheet, StatementsSheet } from './MoreSheets';
+import { useIsDesktop } from '@/lib/useIsDesktop';
+import MoreDesktop from './MoreDesktop';
+import { REFERRAL_BONUS, ReferSheet, StatementsSheet } from './MoreSheets';
 
 const STROKE = 1.75;
-export const REFERRAL_BONUS = 2500;
 
 export default function MorePage({
   currentAccount,
   timer = 300,
   onNavigate,
+  onPinChanged,
 }: {
   currentAccount: Account;
   timer?: number;
   onNavigate: (target: NavTarget) => void;
+  /** After the passcode is changed from the desktop Security card. */
+  onPinChanged?: (pin: string) => void;
 }) {
+  const desktop = useIsDesktop();
   const { toast, show, clear } = useToast();
   const [sheet, setSheet] = useState<'statements' | 'refer' | null>(null);
   const initials = currentAccount.owner
@@ -51,8 +56,10 @@ export default function MorePage({
     <div className="min-h-screen bg-canvas pb-28 lg:pb-12 lg:pl-64">
       <AppHeader ownerName={currentAccount.owner} title="More" onBell={() => show('You have no new notifications')} onNavigate={onNavigate} />
 
-      <main className="mx-auto max-w-[28rem] space-y-6 px-4 pt-4 lg:max-w-[48rem] lg:px-8 lg:pt-8">
-        <h1 className="hidden font-heading text-headline-lg text-ink lg:block">More</h1>
+      {desktop ? (
+        <MoreDesktop currentAccount={currentAccount} timer={timer} onNavigate={onNavigate} onPinChanged={onPinChanged} show={show} />
+      ) : (
+      <main className="mx-auto max-w-[28rem] space-y-6 px-4 pt-4">
         {/* Profile */}
         <button
           type="button"
@@ -119,6 +126,7 @@ export default function MorePage({
           </p>
         </div>
       </main>
+      )}
 
       {sheet === 'statements' && (
         <StatementsSheet

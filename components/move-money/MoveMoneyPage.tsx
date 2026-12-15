@@ -1,11 +1,11 @@
 'use client';
 
 import { useCallback, useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, Building2, RefreshCw, Receipt, Zap, type LucideIcon } from 'lucide-react';
+import { ArrowDown, ArrowUp, RefreshCw, Receipt, type LucideIcon } from 'lucide-react';
 
 import type { Account, Contact } from '@/lib/types';
-import { contacts as allContacts, deriveSubAccounts, scheduledPayments } from '@/lib/data';
-import { formatNaira } from '@/lib/format';
+import { contacts as allContacts, deriveSubAccounts, getActivity } from '@/lib/data';
+import { useIsDesktop } from '@/lib/useIsDesktop';
 import AppHeader from '@/components/layout/AppHeader';
 import AppNav, { type NavTarget } from '@/components/layout/AppNav';
 import { Toast, useToast } from '@/components/ui/Toast';
@@ -14,7 +14,9 @@ import RecipientStep from './RecipientStep';
 import ReviewStep, { type PasscodeResult } from './ReviewStep';
 import SentStep from './SentStep';
 import { NewRecipientSheet, RequestSheet } from './Sheets';
-import { Avatar, STROKE, feeFor, firstName } from './shared';
+import MoveMoneyDesktop, { type Draft } from './MoveMoneyDesktop';
+import ScheduledList from './ScheduledList';
+import { Avatar, DAILY_TRANSFER_LIMIT, STROKE, feeFor, firstName, sentToday } from './shared';
 
 export type SentTransfer = { to: Contact; amount: number; fee: number; note: string; reference: string };
 
@@ -61,10 +63,22 @@ export default function MoveMoneyPage({
   const [requestOpen, setRequestOpen] = useState(false);
   const [autopay, setAutopay] = useState<Record<string, boolean>>({ rent: true, power: true });
   const { toast, show, clear } = useToast();
+  const desktop = useIsDesktop();
+  // The desktop form keeps what was typed if you come back from review.
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [newRecipient, setNewRecipient] = useState<Contact | null>(null);
 
   const people = useMemo(() => allContacts.filter(c => c.username !== currentAccount.username), [currentAccount.username]);
   const checking = deriveSubAccounts(currentAccount)[0];
   const fromLabel = `Current •••• ${checking?.iban.slice(-4) ?? '4412'}`;
+  const activity = useMemo(() => getActivity(currentAccount), [currentAccount]);
+  const usedToday = sentToday(activity);
+  const remainingToday = Math.max(0, DAILY_TRANSFER_LIMIT - usedToday);
+
+  const toggleAutopay = (id: string, name: string, on: boolean) => {
+    setAutopay(a => ({ ...a, [id]: on }));
+    show(on ? `Auto-pay back on for ${name}` : `Auto-pay paused for ${name}`);
+  };
 
   // Demo accounts know their passcode; real logins ask the server.
   const checkPasscode = useCallback(
@@ -96,6 +110,11 @@ export default function MoveMoneyPage({
 
   const pickRecipient = (to: Contact) => {
     setNewRecipientTab(null);
+    if (desktop && step.kind === 'hub') {
+      // Desktop: fill the form on the same page instead of opening a new step.
+      setNewRecipient(to);
+      return;
+    }
     setStep({ kind: 'amount', to });
   };
 
@@ -116,6 +135,7 @@ export default function MoveMoneyPage({
             key={step.to.name}
             to={step.to}
             balance={currentAccount.balance}
+            remainingToday={remainingToday}
             initialAmount={step.amount}
             initialNote={step.note}
             onBack={() => setStep({ kind: 'recipient' })}
@@ -129,7 +149,12 @@ export default function MoveMoneyPage({
             fee={feeFor(step.to, step.amount)}
             note={step.note}
             fromLabel={fromLabel}
-            onBack={() => setStep({ kind: 'amount', to: step.to, amount: step.amount, note: step.note })}
+            onBack={() => {
+              if (desktop) {
+                setDraft({ to: step.to, amount: step.amount, note: step.note });
+                setStep({ kind: 'hub' });
+              } else setStep({ kind: 'amount', to: step.to, amount: step.amount, note: step.note });
+            }}
             checkPasscode={checkPasscode}
             onConfirmed={() => {
               const transfer: SentTransfer = {
@@ -184,7 +209,29 @@ export default function MoveMoneyPage({
         onNavigate={target => (target === 'transfer' ? setStep({ kind: 'hub' }) : onNavigate(target))}
       />
 
-      <main className="mx-auto max-w-[28rem] px-4 pt-5 lg:max-w-[40rem]">
+      {desktop ? (
+        <MoveMoneyDesktop
+          key={newRecipient?.name ?? draft?.to.name ?? 'form'}
+          people={people}
+          balance={currentAccount.balance}
+          fromLabel={fromLabel}
+          usedToday={usedToday}
+          activity={activity}
+          draft={newRecipient ? { to: newRecipient, amount: draft?.amount ?? 0, note: draft?.note ?? '' } : draft}
+          autopay={autopay}
+          onToggleAutopay={toggleAutopay}
+          onReview={d => {
+            setDraft(d);
+            setNewRecipient(null);
+            setStep({ kind: 'review', ...d });
+          }}
+          onNewRecipient={() => setNewRecipientTab('bankist')}
+          onRequest={() => setRequestOpen(true)}
+          onSoon={what => show(`${what} is coming soon`)}
+          onSeeAll={() => onNavigate('transactions')}
+        />
+      ) : (
+      <main className="mx-auto max-w-[28rem] px-4 pt-5">
         <h1 className="sr-only">Move money</h1>
         <div className="grid grid-cols-2 gap-3">
           {tiles.map((t, i) => {
@@ -245,42 +292,23 @@ export default function MoveMoneyPage({
               Manage
             </button>
           </div>
-          <ul className="mt-2 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-card">
-            {scheduledPayments.map(p => {
-              const Icon = p.icon === 'home' ? Building2 : Zap;
-              const on = autopay[p.id];
-              return (
-                <li key={p.id} className="flex items-center gap-3 p-4">
-                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-surface-container text-teal">
-                    <Icon size={22} strokeWidth={STROKE} />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-label-lg text-ink">{p.name}</span>
-                    <span className="block text-body-md text-ink-muted">{p.schedule}</span>
-                  </span>
-                  <span className="text-right">
-                    <span className="block text-label-lg tabular-nums text-ink">{formatNaira(p.amount)}</span>
-                    <button
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() => {
-                        setAutopay(a => ({ ...a, [p.id]: !on }));
-                        show(on ? `Auto-pay paused for ${p.name.split(' ·')[0]}` : `Auto-pay back on for ${p.name.split(' ·')[0]}`);
-                      }}
-                      className={`text-body-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-teal ${on ? 'text-teal' : 'text-warning'}`}
-                    >
-                      {on ? 'Auto-pay' : 'Paused'}
-                    </button>
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
+          <div className="mt-2">
+            <ScheduledList autopay={autopay} onToggle={toggleAutopay} />
+          </div>
         </section>
       </main>
+      )}
 
       <AppNav active="transfer" ownerName={currentAccount.owner} timer={timer} onNavigate={target => (target === 'transfer' ? setStep({ kind: 'hub' }) : onNavigate(target))} />
 
+      {newRecipientTab && (
+        <NewRecipientSheet
+          initialTab={newRecipientTab}
+          selfUsername={currentAccount.username}
+          onClose={() => setNewRecipientTab(null)}
+          onPick={pickRecipient}
+        />
+      )}
       {requestOpen && <RequestSheet username={currentAccount.username} onClose={() => setRequestOpen(false)} onToast={show} />}
       <Toast toast={toast} onClose={clear} />
     </div>
