@@ -86,6 +86,31 @@ export default function LoginForm({
     async (fullPin: string) => {
       if (busy || locked || !username || fullPin.length !== PIN_LENGTH) return;
       setStatus({ kind: 'checking' });
+
+      const succeed = (account: Account) => {
+        if (mode === 'username') {
+          if (remember) localStorage.setItem(REMEMBER_KEY, username);
+          else localStorage.removeItem(REMEMBER_KEY);
+        }
+        setStatus({ kind: 'success' });
+        // Let the check mark show for a moment before moving to Home.
+        setTimeout(() => {
+          onLogin(account);
+          onNotification(`Welcome back, ${account.owner.split(' ')[0]}`);
+        }, 450);
+      };
+
+      // Demo accounts live in the app, not the database, so they're checked
+      // here. Real accounts are always checked by the server.
+      const demo = initialAccounts.find(a => a.username === username.toLowerCase());
+      if (demo) {
+        if (fullPin === String(demo.pin)) return succeed(demo);
+        setPin('');
+        setShakeKey(k => k + 1);
+        setStatus({ kind: 'wrong', attemptsLeft: null });
+        return;
+      }
+
       try {
         const res = await fetch('/api/auth/login', {
           method: 'POST',
@@ -94,19 +119,7 @@ export default function LoginForm({
         });
         const data = await res.json().catch(() => null);
 
-        if (res.ok && data?.account) {
-          if (mode === 'username') {
-            if (remember) localStorage.setItem(REMEMBER_KEY, username);
-            else localStorage.removeItem(REMEMBER_KEY);
-          }
-          setStatus({ kind: 'success' });
-          // Let the check mark show for a moment before moving to Home.
-          setTimeout(() => {
-            onLogin(data.account);
-            onNotification(`Welcome back, ${data.account.owner.split(' ')[0]}`);
-          }, 450);
-          return;
-        }
+        if (res.ok && data?.account) return succeed(data.account);
 
         setPin('');
         setShakeKey(k => k + 1);

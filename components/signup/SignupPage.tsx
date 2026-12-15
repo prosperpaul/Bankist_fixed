@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import type { Account } from '@/lib/types';
+import { initialAccounts } from '@/lib/data';
 import { Toast, useToast } from '@/components/ui/Toast';
 import SignupShell from './SignupShell';
 import { AboutStep, DoneStep, EmailStep, IdentityStep, PasscodeStep, PhoneStep } from './SignupSteps';
@@ -20,13 +21,18 @@ export type NewAccountRequest = {
 
 const STEPS = 5;
 
-/** "adaeze10", then "adaeze11"… for the given try. */
+// Demo usernames are reserved: the login screen checks those in the browser.
+const demoUsernames = new Set(initialAccounts.map(a => a.username));
+
+/** "adaeze10", then "adaeze11"… for the given try, skipping demo usernames. */
 function usernameFor(data: SignupData, attempt: number) {
   const base =
     data.firstName.trim().toLowerCase().replace(/[^a-z0-9]/g, '') ||
     data.email.split('@')[0].toLowerCase().replace(/[^a-z0-9]/g, '') ||
     'user';
-  return `${base.slice(0, 16)}${10 + attempt}`;
+  let n = 10 + attempt;
+  while (demoUsernames.has(`${base.slice(0, 16)}${n}`)) n += 5;
+  return `${base.slice(0, 16)}${n}`;
 }
 
 export default function SignupPage({

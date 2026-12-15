@@ -3,6 +3,7 @@ import { prisma } from '@/lib/db';
 import { hashPin, createSession } from '@/lib/auth';
 import { accountToClientShape } from '@/lib/serialize';
 import { weakPinReason } from '@/lib/pinRules';
+import { initialAccounts } from '@/lib/data';
 
 export async function POST(req: Request) {
   const body = await req.json().catch(() => null);
@@ -23,7 +24,9 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Full name required.' }, { status: 400 });
   }
 
-  const existing = await prisma.user.findUnique({ where: { username: username.toLowerCase() } });
+  // Demo usernames are reserved: the login screen checks those in the browser.
+  const isDemo = initialAccounts.some(a => a.username === username.toLowerCase());
+  const existing = isDemo || (await prisma.user.findUnique({ where: { username: username.toLowerCase() } }));
   if (existing) {
     return NextResponse.json({ error: 'Username taken.' }, { status: 409 });
   }

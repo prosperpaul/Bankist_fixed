@@ -28,7 +28,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${familjen.variable} ${instrument.variable}`}>
+    // suppressHydrationWarning: browser extensions (e.g. QuillBot) add attributes
+    // to <html> before React loads. It only ignores attribute differences on this tag.
+    <html lang="en" className={`${familjen.variable} ${instrument.variable}`} suppressHydrationWarning>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
